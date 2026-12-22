@@ -4,7 +4,7 @@ from gqc.structs import GQ_PTR_NS_CART
 
 from . import structs, GqcParseError
 from .structs import OpCode as CommandType
-from .datamodel import Stage, Animation, LightCue, Variable, GqcIntOperand, IntExpression, StrExpression
+from .datamodel import Stage, Animation, LightCue, Variable, GqcIntOperand, IntExpression, StrExpression, check_int_literal_range
 
 class Command:
     command_list = []
@@ -237,6 +237,9 @@ class CommandGoto(Command):
 class CommandWithIntExpressionArgument(Command):
     def __init__(self, command_type : CommandType, instring, loc, expr_or_operand : GqcIntOperand | IntExpression):
         super().__init__(command_type, instring, loc)
+
+        if isinstance(expr_or_operand, GqcIntOperand) and expr_or_operand.is_literal:
+            check_int_literal_range(expr_or_operand.value)
 
         self.arg2_is_expression = isinstance(expr_or_operand, IntExpression)
         self.arg2_section_size = 0

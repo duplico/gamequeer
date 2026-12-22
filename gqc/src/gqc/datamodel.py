@@ -1193,6 +1193,41 @@ def _fits_t_gq_int(value: int) -> bool:
     return _T_GQ_INT_MIN <= value <= _T_GQ_INT_MAX
 
 
+def check_int_literal_range(value: int) -> None:
+    """Reject an int literal that cannot be represented by t_gq_int.
+
+    A literal that reaches codegen (or a variable default) is packed into the
+    on-cart signed 32-bit int at link time, so an out-of-range value used to
+    leak a raw Python struct.error / OverflowError traceback instead of a
+    source-located diagnostic (gamequeer#363). Constant folding already
+    declines to fold a result that would overflow; this guard rejects the
+    literal operands that survive it, e.g. a bare 5000000000 or the positive
+    2147483649 token left by an un-foldable -2147483649.
+    """
+    if not _fits_t_gq_int(value):
+        raise ValueError(
+            f"Integer literal {value} is out of range for a 32-bit int (t_gq_int)"
+        )
+
+
+def check_int_literal_operands(node) -> None:
+    """Walk a parsed int-expression tree and range-check every literal operand."""
+    if isinstance(node, GqcIntOperand):
+        if node.is_literal:
+            check_int_literal_range(node.value)
+        return
+    if isinstance(node, IntExpression):
+        node = node.expression_toks
+    if isinstance(node, str):
+        return
+    try:
+        items = iter(node)
+    except TypeError:
+        return
+    for item in items:
+        check_int_literal_operands(item)
+
+
 def _c_truncating_divmod(a: int, b: int) -> tuple[int, int]:
     """C's truncating `/` and `%` (quotient rounds toward zero, remainder
     takes the sign of the dividend) -- NOT Python's own `//`/`%`, which
@@ -1562,6 +1597,7 @@ class Enum:
 
 class IntExpression:
     def __init__(self, expression_toks : list[GqcIntOperand], instring, loc):
+        check_int_literal_operands(expression_toks)
         self.expression_toks = expression_toks
         self.instring = instring
         self.loc = loc
