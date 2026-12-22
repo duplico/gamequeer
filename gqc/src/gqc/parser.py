@@ -8,6 +8,7 @@ from .datamodel import Animation, Game, Stage, Variable, Event, Menu, LightCue, 
 from .datamodel import IntExpression, GqcIntOperand, GqcStrCastOperand, GqcBadgeCountOperand
 from .datamodel import GqcRandomOperand, GqcMinMaxOperand, GqcClampOperand, GqcAbsOperand
 from .datamodel import fold_constant_int_expression, Constant, Enum
+from .datamodel import check_int_literal_range
 from .datamodel import Cohort, GqcHaveMetOperand, GqcInCohortOperand, GqcCountSeenRangeOperand
 from .commands import CommandPlay, CommandGoStage, CommandCue, CommandCastStr
 from .commands import CommandSetStr, CommandSetInt, CommandWithIntExpressionArgument
@@ -203,6 +204,8 @@ def parse_variable_definition(instring, loc, toks):
     name = toks[1]
     value = toks[2]
     try:
+        if datatype == "int":
+            check_int_literal_range(value)
         return Variable(datatype, name, value)
     except ValueError as ve:
         raise GqcParseError(str(ve), instring, loc)
